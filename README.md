@@ -1,13 +1,42 @@
-# DS5 Bridge — PS5 DualSense 驱动 / 自适应扳机 / 触控板 客户端
+# DS5 Bridge — PS5 DualSense 手柄在 Windows 上的驱动 / 自适应扳机 / 触控板 / 陀螺仪客户端
 
-给 Windows 上的 PlayStation 5 手柄做的一层“驱动 + 客户端”。目标很具体：
+**DualSense on Windows · Adaptive Triggers · Touchpad · Gyroscope · XInput**
+一款让 **PS5 DualSense（DualShock 5 / 无线控制器）** 在 **Windows 10/11** 上完整可用的开源工具：本地游玩、云 / 主机**串流**（Moonlight · Sunshine · Steam Link · PS Remote Play）、**自适应扳机**真实物理阻力、**触控板**当鼠标、**陀螺仪**瞄准，纯 Python + ctypes **零第三方依赖**。
 
-1. **本地游玩**：只支持 XInput 的游戏也能看到手柄，按键/摇杆/扳机全部可用。
-2. **串流**：串流主机（Moonlight / Sunshine / Steam Link / 手柄串流工具）能识别到标准虚拟手柄。
-3. **自适应扳机**：在**没有原生 DualSense 支持**的游戏里，也能给 L2/R2 施加真实可变的物理阻力。
-4. **触控板**：让触控板真正可用（当鼠标 / 双指滚动 / 轻点点击），而不是一块死面板。
+<p align="center">
+  <a href="https://github.com/shao364/ds5-bridge/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/shao364/ds5-bridge?style=social"></a>
+  <img alt="License MIT" src="https://img.shields.io/badge/License-MIT-yellow.svg">
+  <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-blue">
+  <img alt="Python" src="https://img.shields.io/badge/python-3.8%2B-green">
+  <img alt="No dependencies" src="https://img.shields.io/badge/dependencies-none-brightgreen">
+  <img alt="Controller" src="https://img.shields.io/badge/DualSense-USB%20%7C%20Bluetooth-0070D1">
+</p>
 
-> 纯 Python + 纯 ctypes，**零第三方依赖**，不需要 pip install 任何东西。
+<p align="center">
+  <img src="ds5bridge/assets/screenshot.png" alt="DS5 Bridge 手柄测试界面 — 实时按键 / 摇杆 / 扳机 / 触控板可视化" width="760">
+</p>
+
+> 🇬🇧 English: see **[README.en.md](README.en.md)** · 觉得有用请点个 **Star ⭐**，这是对本项目最大的支持。
+
+## 它能做什么（功能亮点）
+
+- **自适应扳机（Adaptive Triggers）**：在没有原生 DualSense 支持的游戏里，也能给 L2/R2 下发厂商私有效果块，做出**恒定阻力 / 硬卡点 / 段落曲线 / 震动**等真实物理手感（对标 DSX「Trigger Lab」）。
+- **虚拟 XInput 手柄**：只认 Xbox 手柄的游戏、以及**串流**（Moonlight / Sunshine / Steam Link / PS Remote Play）都能识别到标准手柄。
+- **触控板（Touchpad）**：当鼠标移动、轻点=左键、双指滚动，而不是一块死面板。
+- **陀螺仪（Gyro）瞄准**：体感辅助准星。
+- **手柄测试图形界面**：以真实 DualSense 底图实时可视化每个按键 / 摇杆 / 扳机 / 触点，秒判手柄是否被正确识别。
+- **一键打包 exe**：双击即用、免装 Python。
+
+## 为什么选它（横向对比）
+
+| 能力 | **DS5 Bridge** | DS4Windows | DSX / DualSenseX | Steam Input | Windows 原生 |
+|---|:---:|:---:|:---:|:---:|:---:|
+| 自适应扳机（无原生支持的游戏） | ✅ | ❌ | ✅ | ❌ | ❌ |
+| 触控板当鼠标 / 滚动 | ✅ | ⚠️ 有限 | ✅ | ⚠️ | ❌ |
+| 陀螺仪瞄准 | ✅ | ❌ | ✅ | ✅ | ❌ |
+| 虚拟 XInput（串流可用） | ✅ | ✅ | ✅ | ✅ | ❌ |
+| 字节级协议文档 + 可审计源码 | ✅ | ⚠️ | ❌ | ❌ | — |
+| 零第三方依赖 / 单文件 exe | ✅ | ❌ | ❌ | — | — |
 
 ---
 
@@ -291,6 +320,34 @@ ds5bridge/
 ├── bench_read.py      读取速率基准
 └── README.md          本文档
 ```
+
+---
+
+## 常见问题（FAQ）
+
+**PS5 手柄能在 Windows 上用吗？为什么游戏看不到 DualSense？**
+Windows 只把 DualSense 当成 DirectInput HID，很多游戏只认 XInput。DS5 Bridge 通过可选的 ViGEmBus 创建标准 Xbox 虚拟手柄来解决。
+
+**DS5 Bridge 和 DS4Windows / DSX 有什么区别？**
+本项目零第三方依赖、纯 Python 单文件 exe、附带**字节级协议文档**，并且能在**没有原生 DualSense 支持**的游戏里做出真实自适应扳机手感（对标 DSX Trigger Lab）。
+
+**自适应扳机 / 触控板 / 陀螺仪能一起用吗？**
+能。扳机与触控板走直连 HID，不依赖虚拟手柄；虚拟手柄可在「系统」页按需开启。
+
+**会不会封号？**
+本工具不提供任何反作弊绕过。竞技 / 联机游戏请关闭虚拟手柄（ViGEmBus 可能被反作弊识别），只用扳机 / 触控板 / 陀螺仪。
+
+**蓝牙能用吗？**
+建议 USB：蓝牙会掉到约 100 Hz 且易断连，自适应扳机效果也可能异常。
+
+## 搜索关键词 / Topics
+
+`DualSense Windows` · `PS5 controller PC` · `adaptive triggers` · `DualSenseX alternative` · `DS4Windows alternative` · `touchpad mouse` · `gyroscope aim` · `ViGEmBus` · `HidHide` · `XInput emulator` · `Moonlight controller` · `Steam Link PS5 controller` · `PS Remote Play` · `DualSense 自适应扳机` · `PS5 手柄 电脑` · `触控板 鼠标` · `hid-playstation`
+
+建议的 GitHub Topics（在仓库右侧 ⚙️ About → Topics 添加）：
+`dualsense` `ps5` `playstation` `adaptive-triggers` `xinput` `vigem` `hidhide` `windows` `controller` `gamepad` `touchpad` `gyroscope` `moonlight` `steam-link` `python`
+
+---
 
 ## 许可与免责
 
