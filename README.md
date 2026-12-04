@@ -5,6 +5,7 @@
 
 <p align="center">
   <a href="https://github.com/shao364/ds5-bridge/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/shao364/ds5-bridge?style=social"></a>
+  <a href="https://github.com/shao364/ds5-bridge/releases"><img alt="release" src="https://img.shields.io/github/v/release/shao364/ds5-bridge?color=blue&label=release"></a>
   <img alt="License MIT" src="https://img.shields.io/badge/License-MIT-yellow.svg">
   <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-blue">
   <img alt="Python" src="https://img.shields.io/badge/python-3.8%2B-green">

@@ -11,7 +11,12 @@ $exeName = "DS5Bridge"
 Write-Output "=== ENV ==="
 Write-Output ("ws=" + $ws)
 & $py --version
-& $py -c "import struct;print('bits',struct.calcsize('P')*8)"
+
+# Read version from ds5bridge/version.py (regex, no python call). Fallback 0.0.0.
+$ver = "0.0.0"
+$vm = Select-String -Path (Join-Path $src "version.py") -Pattern '__version__\s*=\s*"([0-9A-Za-z.\-]+)"'
+if ($vm) { $ver = $vm.Matches[0].Groups[1].Value }
+Write-Output ("version=" + $ver)
 
 if (Test-Path "F:\") {
     $env:PIP_CACHE_DIR = "F:\cache\pip"
@@ -23,9 +28,7 @@ if (Test-Path "F:\") {
 Write-Output "=== PYINSTALLER ==="
 & $py -m PyInstaller --version
 if ($LASTEXITCODE -ne 0) {
-    Write-Output "installing pyinstaller..."
     & $py -m pip install --disable-pip-version-check --no-input pyinstaller
-    Write-Output ("pip_exit=" + $LASTEXITCODE)
     & $py -m PyInstaller --version
 }
 
@@ -44,6 +47,7 @@ $pyiArgs = @(
     "--hidden-import", "input_map",
     "--hidden-import", "vigem",
     "--hidden-import", "hidhide",
+    "--hidden-import", "version",
     "--add-data", ((Join-Path $src "dualsense_small.png") + ";."),
     "--add-data", ((Join-Path $src "dualsense.png") + ";."),
     "--distpath", $dist,
@@ -59,16 +63,19 @@ if (Test-Path $built) {
     $sz = [math]::Round((Get-Item $built).Length / 1MB, 1)
     Write-Output ("BUILT_OK size_mb=" + $sz)
     New-Item -ItemType Directory -Force -Path $outp | Out-Null
+    # Versioned artifact name (never overwrite previous releases)
+    $verExe = Join-Path $outp ($exeName + "-v" + $ver + ".exe")
+    Copy-Item $built $verExe -Force
+    Write-Output ("versioned_exe=" + $verExe)
+    # Convenience latest copy
     Copy-Item $built (Join-Path $outp ($exeName + ".exe")) -Force
-    Write-Output ("copied=" + (Join-Path $outp ($exeName + ".exe")))
 
     Write-Output "=== SMOKE ==="
-    $target = Join-Path $outp ($exeName + ".exe")
-    Start-Process -FilePath $target | Out-Null
+    Start-Process -FilePath $verExe | Out-Null
     Start-Sleep -Seconds 6
-    $alive = @(Get-Process -Name $exeName -ErrorAction SilentlyContinue).Count
+    $alive = @(Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -like "$exeName*" }).Count
     Write-Output ("SMOKE_ALIVE_PROCS=" + $alive)
-    Get-Process -Name $exeName -ErrorAction SilentlyContinue | Stop-Process -Force
+    Get-Process -ErrorAction SilentlyContinue | Where-Object { $_.ProcessName -like "$exeName*" } | Stop-Process -Force
 } else {
     Write-Output "BUILD_FAILED: exe not found"
 }

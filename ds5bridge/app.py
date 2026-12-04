@@ -11,6 +11,7 @@ from tkinter import colorchooser, messagebox, ttk
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from engine import DualSenseEngine  # noqa: E402
+from version import __version__  # noqa: E402
 from input_map import ACTION_BITS  # noqa: E402
 from protocol import (  # noqa: E402
     BTN_CIRCLE, BTN_CROSS, BTN_CREATE, BTN_L1, BTN_L2, BTN_L3, BTN_MUTE,
@@ -42,7 +43,7 @@ MODE_CHOICES = ["off", "feedback", "weapon", "vibration", "bow", "machine",
 class App(tk.Tk):
     def __init__(self, auto_connect: bool = False, start_test: bool = False) -> None:
         super().__init__()
-        self.title("DS5 Bridge — PS5 手柄驱动 / 自适应扳机 / 触控板")
+        self.title(f"DS5 Bridge v{__version__} — PS5 手柄驱动 / 自适应扳机 / 触控板")
         self.geometry("900x700")
         self.minsize(780, 600)
 
