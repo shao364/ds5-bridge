@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+
+# PyInstaller 构建产物
+build/
+build_exe/
+dist/
+*.spec
+DS5Bridge.exe
+*.exe
+
+# 临时预览 / 参考图
+refs/
+preview*.png
+
+# 编辑器 / 系统
+.vscode/
+.idea/
+Thumbs.db
+.DS_Store

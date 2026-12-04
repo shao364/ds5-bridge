@@ -1,0 +1,46 @@
+DS5 Bridge — NOTICE / 第三方来源与归属
+================================================
+
+本项目的原创源码采用 MIT License（见 LICENSE）。除原创源码外，本仓库
+**不包含**下列任何第三方代码、二进制或固件；它们仅在运行时被“调用”或
+“参考”，并各自适用其原始许可证。
+
+原创部分
+--------
+Copyright (c) 2026 DS5 Bridge contributors — MIT License.
+（`ds5bridge/*.py`、`*.bat`、`setup_drivers.ps1`、打包脚本、文档。）
+
+参考的协议与开源实现
+--------------------
+* Linux kernel driver `drivers/hid/hid-playstation.c`
+  - License: GPL-2.0-only
+  - 用途：DualSense 输入/输出报告、触控板偏移、特性报告的字段布局参考。
+* SDL (SDL2) controller / HID 支持
+  - License: zlib
+  - 用途：交叉验证手柄报告解析。
+* DS4Windows / DSX 等社区逆向项目
+  - 用途：自适应扳机效果块（Trigger Lab 的多段曲线机制）实现思路参考。
+  - 上述项目各自的许可证以其官方仓库为准；本仓库未复制其源码。
+
+可选的外部内核驱动（不随本仓库分发）
+------------------------------------
+* ViGEmBus — Nefarius Software Solutions e.U.
+  - License: GPL-3.0
+  - 项目地址: https://github.com/nefarius/ViGEmBus
+  - 用途：可选地创建虚拟 Xbox(XInput) 手柄；本项目仅通过其公开客户端
+    API 调用，不捆绑、不链接、不静态包含该驱动。
+* HidHide — Nefarius Software Solutions e.U.
+  - License: GPL-3.0
+  - 项目地址: https://github.com/nefarius/HidHide
+  - 用途：可选地屏蔽物理手柄以消除双重输入；本项目仅封装其公开命令行工具。
+
+界面素材
+--------
+* `ds5bridge/dualsense_small.png`
+  - 由 AI 生成的 DualSense 正视图示意图，仅供界面参考，**非官方索尼素材**。
+
+商标声明
+--------
+PlayStation、PS5、DualSense、DualShock、Xbox 为 Sony Interactive
+Entertainment、Microsoft Corporation 等各自权利人的商标。本项目与其无关联、
+未获授权，商标仅用于描述兼容性。
