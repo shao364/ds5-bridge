@@ -1,14 +1,16 @@
 # DS5 Bridge — PS5 DualSense 手柄在 Windows 上的驱动 / 自适应扳机 / 触控板 / 陀螺仪客户端
 
 **DualSense on Windows · Adaptive Triggers · Touchpad · Gyroscope · XInput**
-一款让 **PS5 DualSense（DualShock 5 / 无线控制器）** 在 **Windows 10/11** 上完整可用的开源工具：本地游玩、云 / 主机**串流**（Moonlight · Sunshine · Steam Link · PS Remote Play）、**自适应扳机**真实物理阻力、**触控板**当鼠标、**陀螺仪**瞄准，纯 Python + ctypes **零第三方依赖**。
+一款让 **PS5 DualSense（DualShock 5 / 无线控制器）** 在 **Windows 10/11** 上完整可用的开源工具：本地游玩、云 / 主机**串流**（Moonlight · Sunshine · Steam Link · PS Remote Play）、**自适应扳机**真实物理阻力、**触控板**当鼠标、**陀螺仪**瞄准。核心为**纯 Python + ctypes**；界面用 Pillow 做平滑缩放（可选，缺失自动降级），打包成**单文件 exe** 双击即用。
 
 <p align="center">
   <a href="https://github.com/shao364/ds5-bridge/stargazers"><img alt="GitHub stars" src="https://img.shields.io/github/stars/shao364/ds5-bridge?style=social"></a>
   <img alt="License MIT" src="https://img.shields.io/badge/License-MIT-yellow.svg">
   <img alt="Platform" src="https://img.shields.io/badge/platform-Windows%2010%20%7C%2011-blue">
   <img alt="Python" src="https://img.shields.io/badge/python-3.8%2B-green">
-  <img alt="No dependencies" src="https://img.shields.io/badge/dependencies-none-brightgreen">
+  <img alt="Single file exe" src="https://img.shields.io/badge/single--file-exe-informational">
+  <img alt="Core deps" src="https://img.shields.io/badge/core%20deps-none-brightgreen">
+  <img alt="GUI scaling" src="https://img.shields.io/badge/GUI%20scaling-Pillow%20optional-orange">
   <img alt="Controller" src="https://img.shields.io/badge/DualSense-USB%20%7C%20Bluetooth-0070D1">
 </p>
 
@@ -26,6 +28,7 @@
 - **陀螺仪（Gyro）瞄准**：体感辅助准星。
 - **手柄测试图形界面**：以真实 DualSense 底图实时可视化每个按键 / 摇杆 / 扳机 / 触点，秒判手柄是否被正确识别。
 - **一键打包 exe**：双击即用、免装 Python。
+- **随窗口自适应缩放**：测试视图按窗口 / 全屏尺寸整体等比放大居中，手柄与面板比例始终一致。
 
 ## 为什么选它（横向对比）
 
@@ -36,7 +39,7 @@
 | 陀螺仪瞄准 | ✅ | ❌ | ✅ | ✅ | ❌ |
 | 虚拟 XInput（串流可用） | ✅ | ✅ | ✅ | ✅ | ❌ |
 | 字节级协议文档 + 可审计源码 | ✅ | ⚠️ | ❌ | ❌ | — |
-| 零第三方依赖 / 单文件 exe | ✅ | ❌ | ❌ | — | — |
+| 核心零依赖 + 单文件 exe | ✅ | ❌ | ❌ | — | — |
 
 ---
 
@@ -329,7 +332,7 @@ ds5bridge/
 Windows 只把 DualSense 当成 DirectInput HID，很多游戏只认 XInput。DS5 Bridge 通过可选的 ViGEmBus 创建标准 Xbox 虚拟手柄来解决。
 
 **DS5 Bridge 和 DS4Windows / DSX 有什么区别？**
-本项目零第三方依赖、纯 Python 单文件 exe、附带**字节级协议文档**，并且能在**没有原生 DualSense 支持**的游戏里做出真实自适应扳机手感（对标 DSX Trigger Lab）。
+本项目核心零第三方依赖、纯 Python，打包成单文件 exe（界面平滑缩放可选用 Pillow，已内置），附带**字节级协议文档**，并且能在**没有原生 DualSense 支持**的游戏里做出真实自适应扳机手感（对标 DSX Trigger Lab）。
 
 **自适应扳机 / 触控板 / 陀螺仪能一起用吗？**
 能。扳机与触控板走直连 HID，不依赖虚拟手柄；虚拟手柄可在「系统」页按需开启。
@@ -367,7 +370,7 @@ Windows 只把 DualSense 当成 DirectInput HID，很多游戏只认 XInput。DS
 * **虚拟 Xbox 手柄**：依赖外部内核驱动 **ViGEmBus**（Nefarius Software Solutions e.U.，**GPL-3.0**）。本仓库仅通过其公开的客户端 API 调用，**不捆绑、不链接、不包含**该驱动。
 * **物理手柄屏蔽**：依赖外部驱动 **HidHide**（Nefarius，**GPL-3.0**）。本仓库仅封装其公开命令行工具。
 * **手柄测试底图** `dualsense_small.png`：由 AI 生成的示意图，**仅供界面参考**，并非索尼官方素材。
-* 运行环境：Python 3 + 标准库 `tkinter` / `ctypes`，无第三方运行时依赖。
+* 运行环境：Python 3 + 标准库 `tkinter` / `ctypes`；核心零第三方运行时依赖。界面平滑缩放**可选**使用 **Pillow**（MIT/HPND 许可，缺失时自动降级为原生整数缩放），打包 exe 已内置。
 
 ViGEmBus、HidHide 等第三方驱动各自适用其原始许可证，不随本源码分发，也不受 MIT 约束。
 

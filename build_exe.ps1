@@ -45,6 +45,7 @@ $pyiArgs = @(
     "--hidden-import", "vigem",
     "--hidden-import", "hidhide",
     "--add-data", ((Join-Path $src "dualsense_small.png") + ";."),
+    "--add-data", ((Join-Path $src "dualsense.png") + ";."),
     "--distpath", $dist,
     "--workpath", (Join-Path $work "build"),
     "--specpath", $work,

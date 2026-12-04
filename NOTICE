@@ -39,6 +39,14 @@ Copyright (c) 2026 DS5 Bridge contributors — MIT License.
 * `ds5bridge/dualsense_small.png`
   - 由 AI 生成的 DualSense 正视图示意图，仅供界面参考，**非官方索尼素材**。
 
+可选的界面缩放库
+----------------
+* Pillow (Python Imaging Library, fork)
+  - License: HPND / MIT-style (historical permission notice)
+  - 项目地址: https://github.com/python-pillow/Pillow
+  - 用途：仅用于「手柄测试」界面底图的**平滑缩放**；缺失时程序自动降级为
+    tkinter 原生整数缩放，核心 HID/协议功能不依赖它。
+
 商标声明
 --------
 PlayStation、PS5、DualSense、DualShock、Xbox 为 Sony Interactive

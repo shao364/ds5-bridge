@@ -129,19 +129,44 @@ class App(tk.Tk):
         except Exception:
             pass
 
-    def _load_ds_image(self, c):
-        img = getattr(self, "_ds_img", None)
-        if img is not None:
-            return img
+    def _ds_photo(self, tw, th):
+        """按目标框平滑缩放底图；缓存到 self._ds_cache。返回 (photo, w, h)。"""
         import os as _os
         base = getattr(sys, "_MEIPASS", _os.path.dirname(_os.path.abspath(__file__)))
-        path = _os.path.join(base, "dualsense_small.png")
+        key = (int(tw), int(th))
+        cache = getattr(self, "_ds_cache", None)
+        if cache and cache[0] == key:
+            return cache[1], cache[2], cache[3]
+        hi = _os.path.join(base, "dualsense.png")
+        lo = _os.path.join(base, "dualsense_small.png")
+        photo = None
+        w = int(tw)
+        h = int(th)
         try:
-            img = tk.PhotoImage(file=path)
+            from PIL import Image, ImageTk
+            src = Image.open(hi if _os.path.exists(hi) else lo).convert("RGB")
+            sw, sh = src.size
+            sc = min(w / sw, h / sh)
+            nw, nh = max(1, int(sw * sc)), max(1, int(sh * sc))
+            photo = ImageTk.PhotoImage(src.resize((nw, nh), Image.LANCZOS))
+            w, h = nw, nh
         except Exception:
-            img = None
-        self._ds_img = img
-        return img
+            try:
+                p = tk.PhotoImage(file=lo if _os.path.exists(lo) else hi)
+                bw, bh = p.width(), p.height()
+                if bw <= w:
+                    z = max(1, int(w // bw))
+                    p = p.zoom(z, z)
+                    w, h = bw * z, bh * z
+                else:
+                    d = max(1, int(bw // w))
+                    p = p.subsample(d, d)
+                    w, h = bw // d, bh // d
+                photo = p
+            except Exception:
+                photo = None
+        self._ds_cache = (key, photo, w, h)
+        return photo, w, h
 
     def _draw_test_inner(self, c, state, frame, status) -> None:
         c.delete("all")
@@ -153,128 +178,162 @@ class App(tk.Tk):
         C_TRI, C_CIR, C_CRS, C_SQR = "#33c46a", "#ff4d6d", "#38a8ff", "#ff6ec7"
         c.configure(bg=BG)
 
-        def text(x, y, s, fill=INK, size=10, anchor="w", bold=False, mono=False):
-            c.create_text(x, y, text=s, fill=fill, anchor=anchor,
+        # 设计基准 860x512：按画布实际尺寸等比缩放并居中
+        cw, ch = c.winfo_width(), c.winfo_height()
+        if cw < 60 or ch < 60:
+            cw, ch = 860, 512
+        s = max(0.45, min(cw / 860.0, ch / 512.0, 4.0))
+        ox = (cw - 860.0 * s) / 2.0
+        oy = (ch - 512.0 * s) / 2.0
+
+        def X(x):
+            return ox + x * s
+        def Y(y):
+            return oy + y * s
+        def L(v):
+            return v * s
+        def FS(pt):
+            return max(7, int(round(pt * s)))
+        def W(pt):
+            return max(1, int(round(pt * s)))
+
+        def text(dx, dy, t, fill=INK, size=10, anchor="w", bold=False, mono=False):
+            c.create_text(X(dx), Y(dy), text=t, fill=fill, anchor=anchor,
                           font=("Consolas" if mono else "Microsoft YaHei UI",
-                                size, "bold" if bold else "normal"))
+                                FS(size), "bold" if bold else "normal"))
 
         def pressed(key):
-            for k, _lab, mask, shift in BUTTON_KEYS:
+            for k, _l, mask, shift in BUTTON_KEYS:
                 if k == key:
                     return bool((state.buttons >> shift) & mask)
             return False
 
         text(24, 22, "手柄实时检测", size=13, bold=True)
-        text(24, 42, "PS5 DualSense 实物底图 · 直连 HID（不依赖虚拟手柄）",
+        text(24, 42, "PS5 DualSense 实物底图 · 直连 HID · 随窗口自适应缩放",
              fill=SUB, size=9)
 
-        # ===== 底图 =====
-        IMG_W, IMG_H, IX, IY = 500, 333, 12, 64
-        img = self._load_ds_image(c)
-        if img is not None:
-            c.create_image(IX, IY, anchor="nw", image=img)
-        else:
-            c.create_rectangle(IX, IY, IX + IMG_W, IY + IMG_H, outline=PAD_E)
-            text(IX + IMG_W / 2, IY + IMG_H / 2, "底图缺失：dualsense_small.png",
-                 fill="#ffb300", anchor="center")
+        # 底图（设计框 IX,IY,IMG_W,IMG_H）
+        IX, IY, IMG_W, IMG_H = 12, 64, 500, 333
+        photo, pw, ph = self._ds_photo(IMG_W * s, IMG_H * s)
+        if photo is not None:
+            img_x0 = X(IX) + (IMG_W * s - pw) / 2.0
+            img_y0 = Y(IY) + (IMG_H * s - ph) / 2.0
+            c.create_image(img_x0, img_y0, anchor="nw", image=photo)
 
-        def fx(u, v):
-            return IX + u * IMG_W, IY + v * IMG_H
+            def fxy(u, v):
+                return img_x0 + u * pw, img_y0 + v * ph
+        else:
+            c.create_rectangle(X(IX), Y(IY), X(IX + IMG_W), Y(IY + IMG_H),
+                               outline=PAD_E)
+            text(IX + IMG_W / 2, IY + IMG_H / 2, "底图缺失", fill="#ffb300",
+                 anchor="center")
+
+            def fxy(u, v):
+                return X(IX + u * IMG_W), Y(IY + v * IMG_H)
 
         def hl(u, v, r, color=GLOW):
-            """按下高亮：半透明填充 + 双层描边，叠在实物图上，醒目。"""
-            x, y = fx(u, v)
-            c.create_oval(x - r, y - r, x + r, y + r, fill=color,
-                          outline=color, width=2, stipple="gray70")
-            c.create_oval(x - r, y - r, x + r, y + r, outline="#ffffff", width=3)
+            x, y = fxy(u, v)
+            rr = L(r)
+            c.create_oval(x - rr, y - rr, x + rr, y + rr, fill=color,
+                          outline=color, width=W(2), stipple="gray70")
+            c.create_oval(x - rr, y - rr, x + rr, y + rr, outline="#ffffff",
+                          width=W(3))
 
-        # ===== 触控板 =====
+        # 触控板
         tp_on = pressed("touchpad")
-        tcx, tcy = fx(0.50, 0.22)
+        tcx, tcy = fxy(0.45, 0.18)
+        hw, hh = 0.11 * pw, 0.085 * ph
         if tp_on:
-            c.create_rectangle(tcx - 46, tcy - 26, tcx + 46, tcy + 26,
-                               fill=GLOW, stipple="gray25", outline=GLOW, width=3)
+            c.create_rectangle(tcx - hw, tcy - hh, tcx + hw, tcy + hh,
+                               fill=GLOW, stipple="gray25", outline=GLOW, width=W(3))
         else:
-            c.create_rectangle(tcx - 46, tcy - 26, tcx + 46, tcy + 26,
+            c.create_rectangle(tcx - hw, tcy - hh, tcx + hw, tcy + hh,
                                outline="#5a6472", width=1)
         for p, col in ((state.touch0, "#1e88e5"), (state.touch1, "#fb8c00")):
             if p.active:
-                u = 0.41 + max(0.0, min(1.0, p.x / 1920.0)) * 0.18
-                v = 0.14 + max(0.0, min(1.0, p.y / 1080.0)) * 0.16
-                x, y = fx(u, v)
-                c.create_oval(x - 12, y - 12, x + 12, y + 12, outline=col, width=2)
-                c.create_oval(x - 7, y - 7, x + 7, y + 7, fill=col, outline="#ffffff",
-                              width=2)
-        text(tcx, IY - 6, "触控板 · 触点 %d%s" %
+                u = 0.34 + max(0.0, min(1.0, p.x / 1920.0)) * 0.22
+                v = 0.10 + max(0.0, min(1.0, p.y / 1080.0)) * 0.16
+                x, y = fxy(u, v)
+                r = L(9)
+                c.create_oval(x - r * 1.7, y - r * 1.7, x + r * 1.7, y + r * 1.7,
+                              outline=col, width=W(2))
+                c.create_oval(x - r, y - r, x + r, y + r, fill=col,
+                              outline="#ffffff", width=2)
+        text(IX + IMG_W / 2, IY - 12, "触控板 · 触点 %d%s" %
              (state.touch_count, " · 按下" if tp_on else ""),
              fill=SUB, size=9, anchor="center")
 
-        # ===== Create / Options =====
+        # Create / Options
         if pressed("create"):
-            hl(0.30, 0.17, 8)
+            hl(0.24, 0.10, 8)
         if pressed("options"):
-            hl(0.70, 0.17, 8)
+            hl(0.67, 0.10, 8)
 
-        # ===== 十字键（四个子位）=====
+        # 十字键
         dpx, dpy = state.dpad
-        for (ddx, ddy, uo, vo) in ((0, -1, 0.23, 0.255), (0, 1, 0.23, 0.345),
-                                   (-1, 0, 0.185, 0.30), (1, 0, 0.275, 0.30)):
+        for (ddx, ddy, u, v) in ((0, -1, 0.17, 0.235), (0, 1, 0.17, 0.325),
+                                 (-1, 0, 0.125, 0.28), (1, 0, 0.215, 0.28)):
             if dpx == ddx and dpy == ddy and (ddx or ddy):
-                hl(uo, vo, 11)
+                hl(u, v, 11)
 
-        # ===== 动作键 △○✕□ =====
-        for key, u, v, col in (("triangle", 0.76, 0.22, C_TRI),
-                               ("circle", 0.82, 0.30, C_CIR),
-                               ("cross", 0.76, 0.38, C_CRS),
-                               ("square", 0.70, 0.30, C_SQR)):
+        # 动作键 △○✕□
+        for key, u, v, col in (("triangle", 0.72, 0.17, C_TRI),
+                               ("circle", 0.79, 0.28, C_CIR),
+                               ("cross", 0.72, 0.39, C_CRS),
+                               ("square", 0.66, 0.28, C_SQR)):
             if pressed(key):
                 hl(u, v, 13, col)
 
-        # ===== 双摇杆（中心 + 偏移点 + 按下环）=====
+        # 双摇杆
         def stick(u, v, raw_x, raw_y, click_key, lab):
-            sx, sy = fx(u, v)
+            sx, sy = fxy(u, v)
+            R = L(22)
+            c.create_oval(sx - R, sy - R, sx + R, sy + R, outline=SUB, width=1)
             nxn = max(-1.0, min(1.0, (raw_x - 127.5) / 127.5))
             nyn = max(-1.0, min(1.0, (raw_y - 127.5) / 127.5))
             off = abs(nxn) > 0.02 or abs(nyn) > 0.02
-            c.create_oval(sx - 22, sy - 22, sx + 22, sy + 22, outline=SUB, width=1)
-            dx, dy = sx + nxn * 13, sy + nyn * 13
+            dx, dy = sx + nxn * L(13), sy + nyn * L(13)
             col = GLOW if (off or pressed(click_key)) else "#5a6472"
-            c.create_oval(dx - 9, dy - 9, dx + 9, dy + 9, fill=col, outline="#ffffff",
-                          width=2)
-            text(sx, sy + 30, f"{lab} {int(nxn*100)},{int(-nyn*100)}",
-                 fill=SUB, size=8, anchor="center", mono=True)
-        stick(0.36, 0.47, state.lx, state.ly, "l3", "L3")
-        stick(0.64, 0.47, state.rx, state.ry, "r3", "R3")
+            r = L(9)
+            c.create_oval(dx - r, dy - r, dx + r, dy + r, fill=col,
+                          outline="#ffffff", width=2)
+            text(IX + IMG_W * u, IY + IMG_H * v + 30,
+                 f"{lab} {int(nxn*100)},{int(-nyn*100)}", fill=SUB, size=8,
+                 anchor="center", mono=True)
+        stick(0.29, 0.48, state.lx, state.ly, "l3", "L3")
+        stick(0.61, 0.48, state.rx, state.ry, "r3", "R3")
 
-        # ===== PS 键 / 麦克风 =====
+        # PS / 麦克风
         if pressed("ps"):
-            hl(0.50, 0.47, 11)
+            hl(0.45, 0.47, 11)
         if pressed("mute"):
-            hl(0.50, 0.39, 7)
+            hl(0.45, 0.38, 7)
 
-        # ===== 肩键 / 扳机（正面不可见，底部小控件显示，避开状态栏）=====
+        # 肩键 / 扳机（设计坐标，缩放）
         text(IX + 4, 392, "肩键 / 扳机", fill=SUB, size=9)
+
         def shcell(x, lab, val, key_trig, key_bum):
             w, h = 108, 15
             ty = 400
             r1 = pressed(key_bum)
-            c.create_rectangle(x, ty, x + w, ty + h, fill=GLOW if r1 else "#0f141b",
-                               outline=PAD_E, width=2)
-            c.create_text(x + w / 2, ty + h / 2, text=lab + "1",
-                          fill="#0c1118" if r1 else SUB, font=("Consolas", 9, "bold"))
+            c.create_rectangle(X(x), Y(ty), X(x + w), Y(ty + h),
+                               fill=GLOW if r1 else "#0f141b", outline=PAD_E, width=W(2))
+            c.create_text(X(x + w / 2), Y(ty + h / 2), text=lab + "1",
+                          fill="#0c1118" if r1 else SUB, font=("Consolas", FS(9), "bold"))
             ty2 = ty + h + 4
-            c.create_rectangle(x, ty2, x + w, ty2 + h, fill="#0f141b",
-                               outline=GLOW if pressed(key_trig) else PAD_E, width=2)
-            fw = max(0.0, min(1.0, val / 255.0)) * (w - 4)
-            c.create_rectangle(x + 2, ty2 + 2, x + 2 + fw, ty2 + h - 2, fill=GLOW,
-                               outline="")
-            c.create_text(x + w / 2, ty2 + h / 2, text=lab + f"2  {val}",
+            c.create_rectangle(X(x), Y(ty2), X(x + w), Y(ty2 + h),
+                               fill="#0f141b", outline=GLOW if pressed(key_trig) else PAD_E,
+                               width=W(2))
+            fw = max(0.0, min(1.0, val / 255.0)) * (L(w) - 4)
+            c.create_rectangle(X(x) + 2, Y(ty2) + 2, X(x) + 2 + fw, Y(ty2 + h) - 2,
+                               fill=GLOW, outline="")
+            c.create_text(X(x + w / 2), Y(ty2 + h / 2), text=lab + f"2  {val}",
                           fill="#0c1118" if val > 140 else SUB,
-                          font=("Consolas", 9, "bold"))
+                          font=("Consolas", FS(9), "bold"))
         shcell(IX + 8, "L", state.l2, "l2", "l1")
         shcell(IX + IMG_W - 116, "R", state.r2, "r2", "r1")
 
-        # ===== 右侧：XInput 输出（游戏收到的信号）=====
+        # 右侧 XInput 输出（设计坐标，缩放）
         x0 = 560
         text(x0, 22, "XInput 输出", size=12, bold=True)
         text(x0, 42, "游戏实际收到的虚拟手柄信号", fill=SUB, size=9)
@@ -283,12 +342,14 @@ class App(tk.Tk):
             return max(-1.0, min(1.0, v / 32767.0))
 
         def xring(cx, cy, r, vx, vy, lab):
-            c.create_oval(cx - r, cy - r, cx + r, cy + r, outline=PAD_E, width=2)
-            c.create_line(cx - r, cy, cx + r, cy, fill="#2b3543")
-            c.create_line(cx, cy - r, cx, cy + r, fill="#2b3543")
-            mx, my = cx + vx * r, cy + vy * r
+            c.create_oval(X(cx - r), Y(cy - r), X(cx + r), Y(cy + r),
+                          outline=PAD_E, width=W(2))
+            c.create_line(X(cx - r), Y(cy), X(cx + r), Y(cy), fill="#2b3543")
+            c.create_line(X(cx), Y(cy - r), X(cx), Y(cy + r), fill="#2b3543")
+            mx, my = X(cx + vx * r), Y(cy + vy * r)
             on = abs(vx) > 0.02 or abs(vy) > 0.02
-            c.create_oval(mx - 11, my - 11, mx + 11, my + 11,
+            rr = L(11)
+            c.create_oval(mx - rr, my - rr, mx + rr, my + rr,
                           fill=X_ON if on else "#556377",
                           outline="#ffffff" if on else "#7a8798", width=2)
             text(cx, cy + r + 12, lab, fill=SUB, size=9, anchor="center")
@@ -296,11 +357,13 @@ class App(tk.Tk):
         xring(x0 + 150, 104, 34, nrm(frame.rx), nrm(frame.ry), "右摇杆")
 
         def xbar(cx, lab, val):
-            w, h, y0 = 22, 108, 70
-            c.create_rectangle(cx, y0, cx + w, y0 + h, outline=PAD_E, width=2, fill="#0f141b")
-            fh = max(0.0, min(1.0, val / 255.0)) * h
-            c.create_rectangle(cx + 1, y0 + h - fh, cx + w - 1, y0 + h - 1, fill=X_ON, outline="")
-            text(cx + w / 2, y0 + h + 12, lab, fill=SUB, size=9, anchor="center")
+            bw, bh, y0 = 22, 108, 70
+            c.create_rectangle(X(cx), Y(y0), X(cx + bw), Y(y0 + bh),
+                               outline=PAD_E, width=W(2), fill="#0f141b")
+            fh = max(0.0, min(1.0, val / 255.0)) * L(bh)
+            c.create_rectangle(X(cx) + 1, Y(y0 + bh) - fh, X(cx + bw) - 1, Y(y0 + bh) - 1,
+                               fill=X_ON, outline="")
+            text(cx + bw / 2, y0 + bh + 12, lab, fill=SUB, size=9, anchor="center")
         xbar(x0 + 232, "LT", frame.lt)
         xbar(x0 + 262, "RT", frame.rt)
 
@@ -313,26 +376,26 @@ class App(tk.Tk):
             on = bool(frame.buttons & ACTION_BITS[act])
             by = 196 + r * 36
             bx = x0 + col * (bw + 8)
-            c.create_rectangle(bx, by, bx + bw, by + 30,
+            c.create_rectangle(X(bx), Y(by), X(bx + bw), Y(by + 30),
                                fill=X_ON if on else "#0f141b",
-                               outline=X_ON if on else PAD_E, width=2)
-            c.create_text(bx + bw / 2, by + 15, text=lab,
-                          fill="#0c1118" if on else SUB, font=("Consolas", 10, "bold"))
+                               outline=X_ON if on else PAD_E, width=W(2))
+            c.create_text(X(bx + bw / 2), Y(by + 15), text=lab,
+                          fill="#0c1118" if on else SUB, font=("Consolas", FS(10), "bold"))
         for i, (nm, act) in enumerate([("↑", "dpad_up"), ("↓", "dpad_down"),
                                        ("←", "dpad_left"), ("→", "dpad_right")]):
             on = bool(frame.buttons & ACTION_BITS[act])
             bx = x0 + 56 + i * 56
             by = 304
-            c.create_rectangle(bx, by, bx + 48, by + 28,
+            c.create_rectangle(X(bx), Y(by), X(bx + 48), Y(by + 28),
                                fill="#26a69a" if on else "#0f141b",
-                               outline="#26a69a" if on else PAD_E, width=2)
-            c.create_text(bx + 24, by + 14, text="D" + nm,
-                          fill="#0c1118" if on else SUB, font=("Consolas", 10, "bold"))
+                               outline="#26a69a" if on else PAD_E, width=W(2))
+            c.create_text(X(bx + 24), Y(by + 14), text="D" + nm,
+                          fill="#0c1118" if on else SUB, font=("Consolas", FS(10), "bold"))
         text(x0, 350, f"触控鼠标: {'开' if status.get('touch_as_mouse') else '关'}"
              f"    陀螺仪鼠标: {'开' if status.get('gyro_as_mouse') else '关'}",
              fill=SUB, size=9)
 
-        # ===== 底部状态栏（两行）=====
+        # 底部状态栏（两行，缩放）
         conn = status.get("connected")
         vigem = "已启用(玩家%d)" % status["vigem_user_index"] \
             if status.get("vigem_connected") else "未启用"
@@ -342,7 +405,7 @@ class App(tk.Tk):
         l2 = (f"采样: {status.get('fps', 0):.0f} Hz        "
               f"帧: {status.get('frames', 0)}        "
               f"虚拟手柄: {vigem}")
-        c.create_rectangle(16, 452, 844, 504, fill="#0f141b", outline=PAD_E)
+        c.create_rectangle(X(16), Y(452), X(844), Y(504), fill="#0f141b", outline=PAD_E)
         text(28, 469, l1, fill=(GLOW if conn else SUB), size=10, anchor="w")
         text(28, 489, l2, fill=(GLOW if conn else SUB), size=10, anchor="w")
         if not conn:
