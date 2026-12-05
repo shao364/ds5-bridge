@@ -30,6 +30,7 @@ class DeviceInfo:
     build_time: str = ""
     fw_type: int = 0
     serial: str = ""
+    serial_reason: str = ""
     vid: int = 0
     pid: int = 0
     in_len: int = 0
@@ -181,10 +182,11 @@ class DualSenseEngine:
         if not info.serial and self._info:
             # 回退：经 USB hub 读取设备字符串描述符（WebHID 同源方法，部分环境可用）
             try:
-                from usb_serial import read_usb_serial
-                info.serial = read_usb_serial(self._info.path, info.vid, info.pid) or ""
-            except Exception:
-                info.serial = ""
+                from usb_serial import read_usb_serial_diag
+                info.serial, info.serial_reason = read_usb_serial_diag(
+                    self._info.path, info.vid, info.pid)
+            except Exception as e:
+                info.serial, info.serial_reason = "", "回退读取异常: %r" % e
         try:
             mac = dev.get_feature(FEAT_PAIRING, FEAT_PAIR_LEN)
             if mac:

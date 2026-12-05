@@ -83,6 +83,9 @@ cfgmgr32.CM_Get_Parent.restype = C.c_long
 cfgmgr32.CM_Get_Parent.argtypes = [C.POINTER(W.DWORD), W.DWORD, W.ULONG]
 cfgmgr32.CM_Get_Device_IDW.restype = C.c_long
 cfgmgr32.CM_Get_Device_IDW.argtypes = [W.DWORD, C.c_wchar_p, W.DWORD, W.ULONG]
+cfgmgr32.CM_Get_Device_Interface_ListW.restype = C.c_long
+cfgmgr32.CM_Get_Device_Interface_ListW.argtypes = [C.POINTER(GUID), C.c_wchar_p,
+                                                   C.c_wchar_p, W.ULONG, W.ULONG]
 
 kernel32.CreateFileW.restype = W.HANDLE
 kernel32.CreateFileW.argtypes = [W.LPCWSTR, W.DWORD, W.DWORD, C.c_void_p,
@@ -193,39 +196,51 @@ def _open_hub_for(devinst: int):
 
 
 def _hub_interface_path(hub_devinst: int):
-    """从 hub 设备实例 ID 直接构造其 USB hub 接口路径。"""
+    """枚举 USB hub 接口符号链接，匹配目标 hub 实例；失败再回退到构造路径。"""
     iid = _devinst_id(hub_devinst)
     if not iid:
         return None
     parts = iid.split("\\")
     if len(parts) < 3:
         return None
-    devpath = "\\\\?\\" + "#".join(parts)
-    return devpath + "#" + str(GUID_DEVINTERFACE_USB_HUB).lower()
+    tail = parts[-1].lower()  # 例如 4&4fda386&0&0
+    buf = C.create_unicode_buffer(16384)
+    rc = cfgmgr32.CM_Get_Device_Interface_ListW(C.byref(GUID_DEVINTERFACE_USB_HUB),
+                                                None, buf, 16384, 0)
+    if rc == ERROR_SUCCESS:
+        for link in buf.value.split("\x00"):
+            if link and tail in link.lower():
+                return link
+    # 回退：由实例 ID 构造接口路径
+    return "\\\\?\\" + "#".join(parts) + "#" + str(GUID_DEVINTERFACE_USB_HUB).lower()
 
 
 def read_usb_serial(hid_path: str, vid: int, pid: int) -> str:
-    """给定 HID 接口路径与 VID/PID，返回 USB 设备序列号字符串；失败返回 ''。"""
+    serial, _reason = read_usb_serial_diag(hid_path, vid, pid)
+    return serial
+
+
+def read_usb_serial_diag(hid_path: str, vid: int, pid: int):
+    """返回 (serial, reason)。reason 描述失败的具体步骤，便于定位权限/环境问题。"""
     try:
         devinst = _hid_devinst_for_path(hid_path)
         if not devinst:
-            return ""
-        # 向上：HID -> USB function(mi_xx) -> USB device(复合)
+            return "", "找不到 HID 设备节点"
         p1 = W.DWORD(0)
         if cfgmgr32.CM_Get_Parent(C.byref(p1), devinst, 0) != ERROR_SUCCESS:
-            return ""
+            return "", "无法定位 USB 设备父节点"
         usb_device = p1.value
         id1 = _devinst_id(usb_device).upper()
         if "MI_" in id1:
             p2 = W.DWORD(0)
-            if cfgmgr32.CM_Get_Parent(C.byref(p2), usb_device, 0) == ERROR_SUCCESS:
-                usb_device = p2.value
-        # 打开 usb_device 的 hub
-        hub, hub_inst = _open_hub_for(usb_device)
+            if cfgmgr32.CM_Get_Parent(C.byref(p2), usb_device, 0) != ERROR_SUCCESS:
+                return "", "无法定位复合 USB 设备"
+            usb_device = p2.value
+        hub, hub_inst, hub_reason = _open_hub_diag(usb_device)
         if not hub:
-            return ""
+            return "", hub_reason
         try:
-            # 找 usb_device 在 hub 上的端口
+            found = False
             for port in range(1, 32):
                 info = USB_NODE_CONNECTION_INFORMATION_EX()
                 info.PortNumber = port
@@ -237,14 +252,44 @@ def read_usb_serial(hid_path: str, vid: int, pid: int) -> str:
                     continue
                 dd = info.DeviceDescriptor
                 if info.ConnectionStatus == 1 and dd.idVendor == vid and dd.idProduct == pid:
+                    found = True
                     if not dd.iSerialNumber:
-                        return ""
-                    return _read_string_desc(hub, port, dd.iSerialNumber)
-            return ""
+                        return "", "设备未提供序列号字符串索引(iSerialNumber=0)"
+                    s = _read_string_desc(hub, port, dd.iSerialNumber)
+                    if s:
+                        return s, ""
+                    return "", ("读取字符串描述符失败(错误码 %d)" %
+                                C.get_last_error())
+            if not found:
+                return "", "hub 端口枚举未匹配到该 VID/PID(可能权限受限)"
+            return "", "未找到匹配的 hub 端口"
         finally:
             kernel32.CloseHandle(hub)
-    except Exception:
-        return ""
+    except Exception as e:
+        return "", "异常: %r" % e
+
+
+def _open_hub_diag(devinst: int):
+    parent = W.DWORD(0)
+    if cfgmgr32.CM_Get_Parent(C.byref(parent), devinst, 0) != ERROR_SUCCESS:
+        return None, None, "无法定位 USB hub 父节点"
+    hub_inst = parent.value
+    hub_path = _hub_interface_path(hub_inst)
+    if not hub_path:
+        return None, hub_inst, "无法构造/枚举 USB hub 接口路径(当前会话可能无 hub 访问权)"
+    h = kernel32.CreateFileW(hub_path, GENERIC_WRITE, 0, None, 3, 0, None)
+    if h == INVALID_HANDLE_VALUE:
+        err1 = C.get_last_error()
+        h = kernel32.CreateFileW(hub_path, 0, 0, None, 3, 0, None)
+        if h == INVALID_HANDLE_VALUE:
+            return None, hub_inst, "打开 USB hub 失败(错误码 %d，多为权限/会话隔离)" % err1
+    return h, hub_inst, ""
+
+
+def _open_hub_for(devinst: int):
+    """打开 devinst 所属的 hub，返回 (hub_handle, hub_devinst)。"""
+    h, inst, _reason = _open_hub_diag(devinst)
+    return h, inst
 
 
 def _read_string_desc(hub, port, index: int) -> str:

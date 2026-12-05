@@ -3,6 +3,12 @@
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本（SemVer）。
 版本号唯一来源：`ds5bridge/version.py`。发布新版本时同步更新 `__version__`、打 git tag、发 GitHub Release。
 
+## [1.2.1] - 2026-12-04
+
+### Fixed
+- 序列号 USB 回退读取：改为正确枚举 hub 接口符号链接并按实例匹配（原构造路径易失败）；失败时在「设备信息」页显示**具体原因**（如"打开 USB hub 失败 错误码 5=需管理员权限"或"找不到(2)=当前环境无法访问 hub"），便于定位。
+- 说明：DualSense 不在 HID 字符串描述符暴露序列号，只能经 USB hub 读设备描述符；部分系统/会话需以管理员运行才能访问 hub。
+
 ## [1.2.0] - 2026-12-04
 
 ### Added

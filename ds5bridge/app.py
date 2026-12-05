@@ -530,7 +530,7 @@ class App(tk.Tk):
             model = f"{model}  ({info.product})"
         v["model"].set(model)
         v["vidpid"].set(f"{info.vid:04X}:{info.pid:04X}" if info.vid else "-")
-        v["serial"].set(info.serial or "未读到（DualSense 不在 HID 字符串描述符暴露序列号；需经 USB hub 读取，部分系统受限）")
+        v["serial"].set(info.serial or ("未读到：" + (info.serial_reason or "设备未在 HID 暴露序列号")))
         v["fw"].set(info.fw_display or (f"A-{info.update_version:04X}"
                     if info.update_version else (info.firmware or "-")))
         v["build"].set(info.build_time or "-")
