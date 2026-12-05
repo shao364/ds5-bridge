@@ -178,6 +178,13 @@ class DualSenseEngine:
         info.pid = self._info.product_id if self._info else 0
         info.in_len = self._info.input_report_len if self._info else 0
         info.out_len = self._info.output_report_len if self._info else 0
+        if not info.serial and self._info:
+            # 回退：经 USB hub 读取设备字符串描述符（WebHID 同源方法，部分环境可用）
+            try:
+                from usb_serial import read_usb_serial
+                info.serial = read_usb_serial(self._info.path, info.vid, info.pid) or ""
+            except Exception:
+                info.serial = ""
         try:
             mac = dev.get_feature(FEAT_PAIRING, FEAT_PAIR_LEN)
             if mac:

@@ -3,6 +3,12 @@
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本（SemVer）。
 版本号唯一来源：`ds5bridge/version.py`。发布新版本时同步更新 `__version__`、打 git tag、发 GitHub Release。
 
+## [1.2.0] - 2026-12-04
+
+### Added
+- 新增「运动传感器」页：陀螺仪三轴 + 加速度计三轴实时数值（raw + 估算 deg/s、g），姿态球显示 roll/pitch（比例计算，与量程无关），静止/运动状态与角速度峰值统计，可「记录静止基线（陀螺仪归零）」和「水平校准（加速度计）」。
+- 设备信息页序列号增加 USB 描述符回退读取（`usb_serial.py`，经 USB hub 取 iSerialNumber，与 WebHID 同源）；受系统限制读不到时如实说明。
+
 ## [1.1.0] - 2026-12-04
 
 ### Added

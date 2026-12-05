@@ -28,6 +28,7 @@ DS5 Bridge is a lightweight tool that makes the PlayStation 5 **DualSense** wire
 - **Virtual XInput gamepad** — games that only accept Xbox controllers, and streaming clients (**Moonlight / Sunshine / Steam Link / PS Remote Play**), see a standard gamepad.
 - **Touchpad** — acts as a mouse: pointer movement, tap-to-click, two-finger scroll.
 - **Gyroscope aiming** — motion-controlled aim assist.
+- **Motion sensor view** — live gyroscope + accelerometer (raw and estimated deg/s / g), a roll/pitch attitude ball, still/moving detection and peak-rate stats, plus gyro-zero and accel-level calibration.
 - **Live controller test view** — every button / stick / trigger / touch point is visualized on a real DualSense image, so you can instantly confirm the controller is detected.
 - **Single-file exe** — double-click to run, no Python install needed.
 - **Device info panel** — model, VID:PID, serial, firmware version (A-xxxx), **firmware build date**, hardware version, capability, **board model** (BDM-010~050 decoded from the serial's 2nd digit), estimated colorway, **genuine check** (heuristic: official FW type + Sony VID + serial format), connection type, battery, charging, headphone/mic, BT MAC, report lengths, device instance ID. (Serial requires the device to expose it over HID; when unavailable, board/color show "needs serial" while the rest stays accurate.)

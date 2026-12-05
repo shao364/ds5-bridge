@@ -100,6 +100,7 @@ class App(tk.Tk):
         self._tab_test()
         self._tab_status()
         self._tab_device()
+        self._tab_sensors()
         self._tab_triggers()
         self._tab_touchpad()
         self._tab_mapping()
@@ -529,7 +530,7 @@ class App(tk.Tk):
             model = f"{model}  ({info.product})"
         v["model"].set(model)
         v["vidpid"].set(f"{info.vid:04X}:{info.pid:04X}" if info.vid else "-")
-        v["serial"].set(info.serial or "未通过 HID 暴露（部分连接/批次不可读）")
+        v["serial"].set(info.serial or "未读到（DualSense 不在 HID 字符串描述符暴露序列号；需经 USB hub 读取，部分系统受限）")
         v["fw"].set(info.fw_display or (f"A-{info.update_version:04X}"
                     if info.update_version else (info.firmware or "-")))
         v["build"].set(info.build_time or "-")
@@ -563,6 +564,140 @@ class App(tk.Tk):
         v["mac"].set(info.mac or "-")
         v["report"].set(f"{info.in_len or 64} / {info.out_len or 48} 字节")
         v["instance"].set(info.instance_id or "-")
+
+    def _tab_sensors(self) -> None:
+        f = ttk.Frame(self.nb, padding=6)
+        self.nb.add(f, text=" 运动传感器 ")
+        self.tab_sensors = f
+
+        top = ttk.Frame(f)
+        top.pack(fill="x", pady=(0, 4))
+        ttk.Button(top, text="记录静止基线（陀螺仪归零）",
+                   command=self._calib_gyro).pack(side="left", padx=4)
+        ttk.Button(top, text="水平校准（加速度计）",
+                   command=self._calib_accel).pack(side="left", padx=4)
+        ttk.Button(top, text="重置统计",
+                   command=self._reset_sensor_stats).pack(side="left", padx=4)
+        self.sens_hint = ttk.Label(top, text="放平静止后点「记录静止基线」，再缓慢转动测试",
+                                   foreground="#8a97a8")
+        self.sens_hint.pack(side="left", padx=12)
+
+        self.sens_canvas = tk.Canvas(f, width=820, height=380, bg="#0e1218",
+                                     highlightthickness=0)
+        self.sens_canvas.pack(fill="both", expand=True)
+        self.gyro_bias = [0.0, 0.0, 0.0]
+        self.accel_ref = None
+        self.gyro_max = 0.0
+
+    def _calib_gyro(self) -> None:
+        st, _ = self.engine.snapshot()
+        self.gyro_bias = [float(v) for v in st.gyro]
+        self.gyro_max = 0.0
+        self.sens_hint.configure(text=f"已记录陀螺仪基线 {tuple(int(b) for b in self.gyro_bias)}")
+
+    def _calib_accel(self) -> None:
+        st, _ = self.engine.snapshot()
+        self.accel_ref = tuple(float(v) for v in st.accel)
+        self.sens_hint.configure(text=f"已记录水平加速度基准 {tuple(int(a) for a in self.accel_ref)}")
+
+    def _reset_sensor_stats(self) -> None:
+        self.gyro_bias = [0.0, 0.0, 0.0]
+        self.accel_ref = None
+        self.gyro_max = 0.0
+        self.sens_hint.configure(text="已重置")
+
+    def _draw_sensors(self, state) -> None:
+        import math
+        c = getattr(self, "sens_canvas", None)
+        if c is None:
+            return
+        try:
+            self._draw_sensors_inner(c, state)
+        except Exception:
+            pass
+
+    def _draw_sensors_inner(self, c, state) -> None:
+        import math
+        c.delete("all")
+        INK, SUB = "#c8d2dc", "#8a97a8"
+        GLOW, X_ON = "#4fc3f7", "#66bb6a"
+        ACC = "#ff8a65"
+
+        def text(x, y, s, fill=INK, size=10, anchor="w", bold=False, mono=False):
+            c.create_text(x, y, text=s, fill=fill, anchor=anchor,
+                          font=("Consolas" if mono else "Microsoft YaHei UI",
+                                size, "bold" if bold else "normal"))
+
+        gx, gy, gz = state.gyro
+        ax, ay, az = state.accel
+        gxb = gx - self.gyro_bias[0]
+        gyb = gy - self.gyro_bias[1]
+        gzb = gz - self.gyro_bias[2]
+        # 角速度估算：±2000 dps / 32768
+        dps = 2000.0 / 32768.0
+        gmag = math.sqrt(gxb * gxb + gyb * gyb + gzb * gzb) * dps
+        self.gyro_max = max(self.gyro_max, gmag)
+
+        # 姿态（比例，与量程无关）
+        roll = math.degrees(math.atan2(ax, az if az else 1))
+        pitch = math.degrees(math.atan2(-ay, math.sqrt(ax * ax + az * az) or 1))
+        # 加速度估算：±8g / 4096（近似）
+        gfac = 8.0 / 4096.0
+
+        text(16, 20, "运动传感器 · 陀螺仪 + 加速度计", size=13, bold=True)
+        text(16, 42, "陀螺仪为原始 int16；角速度/重力为估算值，姿态(roll/pitch)与量程无关更可靠",
+             fill=SUB, size=9)
+
+        def bar(x, y, w, h, val, vmax, color, label, valtext):
+            mid = y + h / 2
+            c.create_rectangle(x, y, x + w, y + h, outline="#3a4655", fill="#0f141b")
+            c.create_line(x + w / 2, y, x + w / 2, y + h, fill="#2b3543")
+            frac = max(-1.0, min(1.0, val / (vmax or 1)))
+            if frac >= 0:
+                c.create_rectangle(x + w / 2, y + 2, x + w / 2 + frac * w / 2, y + h - 2,
+                                   fill=color, outline="")
+            else:
+                c.create_rectangle(x + w / 2 + abs(frac) * w / 2, y + 2, x + w / 2, y + h - 2,
+                                   fill=color, outline="")
+            text(x, y - 4, label, fill=INK, size=10, bold=True)
+            text(x + w, y - 4, valtext, fill=SUB, size=9, anchor="e", mono=True)
+
+        # 陀螺仪三轴
+        text(16, 70, "陀螺仪 Gyro (deg/s)", size=11, bold=True)
+        bar(16, 90, 360, 22, gxb, 32768, GLOW, "X", f"{gxb*dps:+8.2f}  raw {int(gxb)}")
+        bar(16, 130, 360, 22, gyb, 32768, GLOW, "Y", f"{gyb*dps:+8.2f}  raw {int(gyb)}")
+        bar(16, 170, 360, 22, gzb, 32768, GLOW, "Z", f"{gzb*dps:+8.2f}  raw {int(gzb)}")
+        text(16, 210, f"角速度合成: {gmag:6.2f} deg/s    峰值(本次): {self.gyro_max:6.2f}",
+             fill=SUB, size=10, mono=True)
+        moving = "运动中" if gmag > 8 else "近似静止"
+        text(16, 232, f"状态: {moving}", fill=(GLOW if gmag > 8 else X_ON), size=10, bold=True)
+
+        # 加速度计三轴
+        text(430, 70, "加速度计 Accel (g)", size=11, bold=True)
+        bar(430, 90, 360, 22, ax, 32768, ACC, "X", f"{ax*gfac:+7.3f}  raw {int(ax)}")
+        bar(430, 130, 360, 22, ay, 32768, ACC, "Y", f"{ay*gfac:+7.3f}  raw {int(ay)}")
+        bar(430, 170, 360, 22, az, 32768, ACC, "Z", f"{az*gfac:+7.3f}  raw {int(az)}")
+
+        # 姿态球
+        bcx, bcy, br = 510, 300, 70
+        c.create_oval(bcx - br, bcy - br, bcx + br, bcy + br, outline="#3a4655", width=2)
+        c.create_oval(bcx - br / 2, bcy - br / 2, bcx + br / 2, bcy + br / 2, outline="#2b3543")
+        c.create_line(bcx - br, bcy, bcx + br, bcy, fill="#2b3543")
+        c.create_line(bcx, bcy - br, bcx, bcy + br, fill="#2b3543")
+        # roll→x, pitch→y，映射 ±45° 到半径
+        px = bcx + max(-1, min(1, roll / 45.0)) * br
+        py = bcy + max(-1, min(1, pitch / 45.0)) * br
+        c.create_oval(px - 8, py - 8, px + 8, py + 8, fill=X_ON, outline="#ffffff", width=2)
+        text(bcx, bcy + br + 16, "姿态球（重力方向）", fill=SUB, size=9, anchor="center")
+
+        flat = abs(roll) < 3 and abs(pitch) < 3
+        text(620, 250, f"Roll  {roll:+7.2f}°", fill=INK, size=11, mono=True)
+        text(620, 274, f"Pitch {pitch:+7.2f}°", fill=INK, size=11, mono=True)
+        text(620, 300, ("水平 ✓" if flat else "倾斜"), fill=(X_ON if flat else ACC),
+             size=11, bold=True)
+        if self.accel_ref:
+            text(620, 324, f"水平基准 raw={tuple(int(v) for v in self.accel_ref)}",
+                 fill=SUB, size=9, mono=True)
 
     def _tab_triggers(self) -> None:
         f = ttk.Frame(self.nb, padding=12)
@@ -1107,6 +1242,10 @@ class App(tk.Tk):
                                     ("已连接" if status["connected"] else "未连接"))
         try:
             self._update_device(state, status)
+        except Exception:
+            pass
+        try:
+            self._draw_sensors(state)
         except Exception:
             pass
 
