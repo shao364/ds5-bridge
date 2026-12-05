@@ -3,6 +3,11 @@
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本（SemVer）。
 版本号唯一来源：`ds5bridge/version.py`。发布新版本时同步更新 `__version__`、打 git tag、发 GitHub Release。
 
+## [1.2.2] - 2026-12-04
+
+### Fixed
+- 序列号 hub 扫描：改为**遍历所有 USB hub 接口逐个扫描端口**（不再依赖父节点匹配），并按 **VID/PID 描述符**匹配设备（此前误判连接状态 `==1`，已枚举设备状态常为 2，导致"找不到"）。这修复了正常桌面下仍读不到序列号的问题。
+
 ## [1.2.1] - 2026-12-04
 
 ### Fixed
