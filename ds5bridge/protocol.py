@@ -643,10 +643,61 @@ def parse_firmware(feature_20: bytes) -> dict:
     fw = _u32(feature_20, 28)
     hw = _u32(feature_20, 24)
     update_version = _u16(feature_20, 44)
+    # 构建日期字符串位于报告偏移 1~19（ASCII，如 "Jul  4 202510:10:32"）
+    build_time = ""
+    try:
+        build_time = bytes(feature_20[1:20]).decode("ascii", "ignore").strip("\x00").strip()
+    except Exception:
+        build_time = ""
+    fw_type = feature_20[20] if len(feature_20) > 20 else 0
     return {
         "hw_version": hw,
         "fw_version": fw,
         "fw_text": f"{fw >> 16}.{(fw >> 8) & 0xFF}.{fw & 0xFF}",
         "update_version": update_version,
+        "fw_display": f"A-{update_version:04X}",
+        "build_time": build_time,
+        "fw_type": fw_type,
         "supports_rumble_v2": update_version >= FIRMWARE_RUMBLE_V2,
     }
+
+
+# 主板版本：序列号第 2 位数字 1~5 → BDM-010…050（多方验证：iFixit / 维修站 / dualsense-tester）
+BOARD_BY_VERSION = {
+    "1": "BDM-010", "2": "BDM-020", "3": "BDM-030",
+    "4": "BDM-040", "5": "BDM-050",
+}
+
+# 配色代码 → 官方名称（仅收录已确证的条目，其余显示代码本身；非完整官方表）
+COLOR_CODES = {
+    "05": "星光蓝 Starlight Blue",
+}
+
+
+def parse_serial_info(serial: str) -> dict:
+    """从 DualSense 17 位序列号推导主板版本 / 配色代码 / 真伪特征。
+
+    规则（已查证）：序列号以字母开头，第 2 位数字 = 硬件版本 V1~V5 → BDM-010~050；
+    第 4~5 位为配色代码。配色名称表不完整，未收录的代码只给出代码本身。
+    """
+    out = {"serial": "", "board": "", "version": "", "color_code": "",
+           "color_name": "", "pattern_ok": False, "genuine": ""}
+    s = (serial or "").strip().upper()
+    out["serial"] = s
+    if not s:
+        out["genuine"] = "无序列号，无法判断"
+        return out
+    pattern_ok = len(s) >= 15 and s[0].isalpha() and len(s) > 1 and s[1].isdigit()
+    out["pattern_ok"] = pattern_ok
+    if len(s) > 1 and s[1] in BOARD_BY_VERSION:
+        out["version"] = "V" + s[1]
+        out["board"] = BOARD_BY_VERSION[s[1]]
+    if len(s) >= 6:
+        cc = s[4:6]
+        out["color_code"] = cc
+        out["color_name"] = COLOR_CODES.get(cc, f"未知（代码 {cc}）")
+    if pattern_ok and out["board"]:
+        out["genuine"] = "符合正品特征（序列号格式自洽）"
+    else:
+        out["genuine"] = "存疑（序列号不符合已知正品格式）"
+    return out

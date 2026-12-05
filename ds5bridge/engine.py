@@ -25,6 +25,15 @@ class DeviceInfo:
     mac: str = ""
     firmware: str = ""
     update_version: int = 0
+    hw_version: int = 0
+    fw_display: str = ""
+    build_time: str = ""
+    fw_type: int = 0
+    serial: str = ""
+    vid: int = 0
+    pid: int = 0
+    in_len: int = 0
+    out_len: int = 0
     path: str = ""
     instance_id: str = ""
     edge: bool = False
@@ -164,6 +173,11 @@ class DualSenseEngine:
         info.edge = bool(self._info and self._info.is_edge)
         info.product = self._info.product if self._info else ""
         info.manufacturer = self._info.manufacturer if self._info else ""
+        info.serial = self._info.serial if self._info else ""
+        info.vid = self._info.vendor_id if self._info else 0
+        info.pid = self._info.product_id if self._info else 0
+        info.in_len = self._info.input_report_len if self._info else 0
+        info.out_len = self._info.output_report_len if self._info else 0
         try:
             mac = dev.get_feature(FEAT_PAIRING, FEAT_PAIR_LEN)
             if mac:
@@ -173,6 +187,10 @@ class DualSenseEngine:
                 meta = parse_firmware(fw)
                 info.firmware = meta.get("fw_text", "")
                 info.update_version = meta.get("update_version", 0)
+                info.hw_version = meta.get("hw_version", 0)
+                info.fw_display = meta.get("fw_display", "")
+                info.build_time = meta.get("build_time", "")
+                info.fw_type = meta.get("fw_type", 0)
             sensor = bytearray(FEAT_SENSOR_LEN)
             sensor[0] = FEAT_SENSOR_ENABLE
             sensor[1] = 0x02

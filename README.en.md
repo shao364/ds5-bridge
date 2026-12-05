@@ -30,6 +30,7 @@ DS5 Bridge is a lightweight tool that makes the PlayStation 5 **DualSense** wire
 - **Gyroscope aiming** — motion-controlled aim assist.
 - **Live controller test view** — every button / stick / trigger / touch point is visualized on a real DualSense image, so you can instantly confirm the controller is detected.
 - **Single-file exe** — double-click to run, no Python install needed.
+- **Device info panel** — model, VID:PID, serial, firmware version (A-xxxx), **firmware build date**, hardware version, capability, **board model** (BDM-010~050 decoded from the serial's 2nd digit), estimated colorway, **genuine check** (heuristic: official FW type + Sony VID + serial format), connection type, battery, charging, headphone/mic, BT MAC, report lengths, device instance ID. (Serial requires the device to expose it over HID; when unavailable, board/color show "needs serial" while the rest stays accurate.)
 - **Responsive view** — the test view scales and centers proportionally with the window / fullscreen size.
 
 ## Why DS5 Bridge

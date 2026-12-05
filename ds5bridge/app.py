@@ -99,6 +99,7 @@ class App(tk.Tk):
         self.nb.pack(fill="both", expand=True, padx=10, pady=(0, 10))
         self._tab_test()
         self._tab_status()
+        self._tab_device()
         self._tab_triggers()
         self._tab_touchpad()
         self._tab_mapping()
@@ -236,9 +237,9 @@ class App(tk.Tk):
             x, y = fxy(u, v)
             rr = L(r)
             c.create_oval(x - rr, y - rr, x + rr, y + rr, fill=color,
-                          outline=color, width=W(2), stipple="gray70")
-            c.create_oval(x - rr, y - rr, x + rr, y + rr, outline="#ffffff",
-                          width=W(3))
+                          outline="#ffffff", width=W(3))
+            c.create_oval(x - rr - W(4), y - rr - W(4), x + rr + W(4), y + rr + W(4),
+                          outline="#ffffff", width=W(2))
 
         # 触控板
         tp_on = pressed("touchpad")
@@ -266,22 +267,22 @@ class App(tk.Tk):
 
         # Create / Options
         if pressed("create"):
-            hl(0.24, 0.10, 8)
+            hl(0.24, 0.12, 8)
         if pressed("options"):
-            hl(0.67, 0.10, 8)
+            hl(0.65, 0.12, 8)
 
         # 十字键
         dpx, dpy = state.dpad
-        for (ddx, ddy, u, v) in ((0, -1, 0.17, 0.235), (0, 1, 0.17, 0.325),
-                                 (-1, 0, 0.125, 0.28), (1, 0, 0.215, 0.28)):
+        for (ddx, ddy, u, v) in ((0, -1, 0.16, 0.22), (0, 1, 0.16, 0.32),
+                                 (-1, 0, 0.11, 0.27), (1, 0, 0.21, 0.27)):
             if dpx == ddx and dpy == ddy and (ddx or ddy):
                 hl(u, v, 11)
 
         # 动作键 △○✕□
-        for key, u, v, col in (("triangle", 0.72, 0.17, C_TRI),
-                               ("circle", 0.79, 0.28, C_CIR),
-                               ("cross", 0.72, 0.39, C_CRS),
-                               ("square", 0.66, 0.28, C_SQR)):
+        for key, u, v, col in (("triangle", 0.71, 0.18, C_TRI),
+                               ("circle", 0.78, 0.28, C_CIR),
+                               ("cross", 0.71, 0.38, C_CRS),
+                               ("square", 0.64, 0.28, C_SQR)):
             if pressed(key):
                 hl(u, v, 13, col)
 
@@ -301,8 +302,8 @@ class App(tk.Tk):
             text(IX + IMG_W * u, IY + IMG_H * v + 30,
                  f"{lab} {int(nxn*100)},{int(-nyn*100)}", fill=SUB, size=8,
                  anchor="center", mono=True)
-        stick(0.29, 0.48, state.lx, state.ly, "l3", "L3")
-        stick(0.61, 0.48, state.rx, state.ry, "r3", "R3")
+        stick(0.29, 0.47, state.lx, state.ly, "l3", "L3")
+        stick(0.60, 0.47, state.rx, state.ry, "r3", "R3")
 
         # PS / 麦克风
         if pressed("ps"):
@@ -469,6 +470,100 @@ class App(tk.Tk):
     # ------------------------------------------------------------------
     # 自适应扳机
     # ------------------------------------------------------------------
+    def _tab_device(self) -> None:
+        from protocol import parse_serial_info  # noqa: F401  (在 _update_status 使用)
+        f = ttk.Frame(self.nb, padding=12)
+        self.nb.add(f, text=" 设备信息 ")
+        self.tab_device = f
+
+        box = ttk.LabelFrame(f, text="出厂 / 诊断信息（连接手柄后自动读取）", padding=10)
+        box.pack(fill="both", expand=True)
+        self.dev_vars = {}
+        rows = [
+            ("model", "手柄型号"),
+            ("vidpid", "设备标识 (VID:PID)"),
+            ("serial", "机身序列号"),
+            ("fw", "固件版本"),
+            ("build", "固件日期"),
+            ("hw", "硬件版本"),
+            ("cap", "能力标志 (capability)"),
+            ("board", "主板型号 (推测)"),
+            ("color", "推测出厂配色"),
+            ("genuine", "手柄真伪 (启发式)"),
+            ("conn", "连接方式"),
+            ("battery", "估算电量"),
+            ("charging", "充电状态"),
+            ("headphone", "耳机状态"),
+            ("mic", "麦克风"),
+            ("mac", "蓝牙 MAC"),
+            ("report", "输入 / 输出报告长度"),
+            ("instance", "设备实例 ID"),
+        ]
+        for key, label in rows:
+            row = ttk.Frame(box)
+            row.pack(fill="x", pady=1)
+            ttk.Label(row, text=f"{label}:", width=18).pack(side="left")
+            var = tk.StringVar(value="-")
+            self.dev_vars[key] = var
+            ttk.Label(row, textvariable=var, style="Val.TLabel").pack(side="left")
+
+        note = ttk.Label(
+            f, justify="left", foreground="#8a97a8",
+            text=("说明：主板型号由序列号第 2 位数字推导（已多方验证）；"
+                  "配色代码取自序列号第 4~5 位，名称表不完整，未收录的仅显示代码；"
+                  "真伪为基于 VID/PID + 序列号格式 + 固件报告可读性的启发式判断，非官方验真。"))
+        note.pack(anchor="w", pady=(10, 0))
+
+    def _update_device(self, state, status) -> None:
+        from protocol import parse_serial_info
+        info = status["info"]
+        v = self.dev_vars
+        connected = status.get("connected")
+        if not connected:
+            for var in v.values():
+                var.set("-")
+            return
+        si = parse_serial_info(info.serial)
+        model = "DualSense Edge" if info.edge else "DualSense"
+        if info.product:
+            model = f"{model}  ({info.product})"
+        v["model"].set(model)
+        v["vidpid"].set(f"{info.vid:04X}:{info.pid:04X}" if info.vid else "-")
+        v["serial"].set(info.serial or "未通过 HID 暴露（部分连接/批次不可读）")
+        v["fw"].set(info.fw_display or (f"A-{info.update_version:04X}"
+                    if info.update_version else (info.firmware or "-")))
+        v["build"].set(info.build_time or "-")
+        v["hw"].set(f"0x{info.hw_version:08X}" if info.hw_version else "-")
+        v["cap"].set(f"0x{info.update_version:04X}"
+                     f"{'（支持震动 v2）' if info.update_version >= 0x0630 else ''}"
+                     if info.update_version else "-")
+        v["board"].set(f"{si['board']}（{si['version']}）" if si["board"]
+                       else "需序列号")
+        v["color"].set(si["color_name"] if si["color_code"] else "需序列号")
+        # 真伪：官方固件标识(FW Type 2/3) + 构建日期可读 + VID/PID 为索尼
+        official_fw = info.fw_type in (2, 3)
+        sony_vid = (info.vid == 0x054C)
+        if official_fw and sony_vid and info.build_time:
+            verdict = "符合正品特征（官方固件标识 + 索尼 VID）"
+        elif sony_vid and (info.serial or info.build_time):
+            verdict = "倾向正品（VID 为索尼，固件信息可读）"
+        else:
+            verdict = "存疑（固件标识/VID 不符）"
+        if si["pattern_ok"]:
+            verdict += "；序列号格式自洽"
+        v["genuine"].set(verdict)
+        v["conn"].set("USB" if state.usb_link else "蓝牙")
+        v["battery"].set(f"{state.battery_percent}%")
+        v["charging"].set("充电中" if (state.charging == 0x1) else
+                          ("已充满" if (state.charging == 0x2 or state.battery_percent >= 100)
+                           else "未充电"))
+        v["headphone"].set("已插入" if state.headphone_present else "未连接")
+        muted = "（已静音）" if state.mic_muted_hw else ""
+        v["mic"].set(("内置麦克风" if state.mic_present else "无") + muted)
+        v["mac"].set(info.mac or "-")
+        v["report"].set(f"{info.in_len or 64} / {info.out_len or 48} 字节")
+        v["instance"].set(info.instance_id or "-")
+
     def _tab_triggers(self) -> None:
         f = ttk.Frame(self.nb, padding=12)
         self.nb.add(f, text=" 自适应扳机 ")
@@ -1010,6 +1105,10 @@ class App(tk.Tk):
             self.info_vars["vigem"].set(status["vigem_error"] or "未启用")
         self.info_vars["error"].set(status["error"] or
                                     ("已连接" if status["connected"] else "未连接"))
+        try:
+            self._update_device(state, status)
+        except Exception:
+            pass
 
         for key, _label, mask, shift in BUTTON_KEYS:
             pressed = bool((state.buttons >> shift) & mask)

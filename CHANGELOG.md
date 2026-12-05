@@ -3,6 +3,15 @@
 本项目遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 与语义化版本（SemVer）。
 版本号唯一来源：`ds5bridge/version.py`。发布新版本时同步更新 `__version__`、打 git tag、发 GitHub Release。
 
+## [1.1.0] - 2026-12-04
+
+### Added
+- 新增「设备信息」页：手柄型号、VID:PID、序列号、固件版本(A-xxxx)、**固件构建日期**、硬件版本、capability、主板型号(由序列号第 2 位推导)、推测配色、真伪(基于官方固件标识 + VID + 序列号格式的启发式)、连接方式、电量、充电状态、耳机/麦克风、蓝牙 MAC、报告长度、设备实例 ID。
+- HID 后端读取设备序列号（`HidD_GetSerialNumberString`）；解析 0x20 报告的固件构建日期与 FW Type。
+
+### Fixed
+- **手柄测试视图：方向键与 △○✕□ 按下时高亮不显示/位置不对** —— 重新按网格标定各部件坐标，并把高亮改为醒目实心 + 双层白环，逐项核对全部精准对齐。
+
 ## [1.0.0] - 2026-12-04
 
 首个正式版本。

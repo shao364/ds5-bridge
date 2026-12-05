@@ -185,6 +185,8 @@ hid.HidD_GetProductString.argtypes = [W.HANDLE, W.LPWSTR, W.ULONG]
 hid.HidD_GetProductString.restype = W.BOOL
 hid.HidD_GetManufacturerString.argtypes = [W.HANDLE, W.LPWSTR, W.ULONG]
 hid.HidD_GetManufacturerString.restype = W.BOOL
+hid.HidD_GetSerialNumberString.argtypes = [W.HANDLE, W.LPWSTR, W.ULONG]
+hid.HidD_GetSerialNumberString.restype = W.BOOL
 hid.HidD_GetFeature.argtypes = [W.HANDLE, C.c_void_p, W.ULONG]
 hid.HidD_GetFeature.restype = W.BOOL
 hid.HidD_SetFeature.argtypes = [W.HANDLE, C.c_void_p, W.ULONG]
@@ -221,6 +223,7 @@ class HidDeviceInfo:
     usage: int
     product: str = ""
     manufacturer: str = ""
+    serial: str = ""
     instance_id: str = ""
     input_report_len: int = 0
     output_report_len: int = 0
@@ -384,6 +387,9 @@ def enumerate_hid_devices(sony_only: bool = False) -> List[HidDeviceInfo]:
                 buf3 = C.create_unicode_buffer(256)
                 if hid.HidD_GetManufacturerString(handle, buf3, 512):
                     info.manufacturer = buf3.value
+                buf4 = C.create_unicode_buffer(256)
+                if hid.HidD_GetSerialNumberString(handle, buf4, 512):
+                    info.serial = buf4.value.strip()
             finally:
                 kernel32.CloseHandle(handle)
 
